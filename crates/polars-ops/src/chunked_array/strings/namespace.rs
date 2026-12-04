@@ -936,7 +936,10 @@ pub trait StringNameSpaceImpl: AsString {
     /// `offset` can be negative, in which case the start counts from the end of the string.
     fn str_slice(&self, offset: &Column, length: &Column) -> PolarsResult<StringChunked> {
         let ca = self.as_string();
-        let offset = offset.cast(&DataType::Int64)?;
+        // Clip a UInt64 offset beyond the Int64 range, as it covers any string
+        // (same as `str.head`/`str.tail`); a non-strict cast would turn it into a
+        // null offset and silently null out every result.
+        let offset = crate::chunked_array::count_as_i64(offset, ca.len())?;
         // We strict cast, otherwise negative value will be treated as a valid length.
         let length = length.strict_cast(&DataType::UInt64)?;
 

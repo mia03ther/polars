@@ -137,6 +137,24 @@ def test_binary_slice_out_of_bounds() -> None:
     assert_frame_equal(result, expected)
 
 
+def test_binary_slice_offset_out_of_int64_range() -> None:
+    """Test binary slicing with an offset beyond the Int64 range."""
+    # https://github.com/pola-rs/polars/issues/31332
+    df = pl.DataFrame({"data": [b"\x00\x01\x02", b"\x10\x20", None]})
+
+    result = df.select(pl.col("data").bin.slice(2**63, 2).alias("sliced"))
+    expected = pl.DataFrame({"sliced": [b"", b"", None]})
+    assert_frame_equal(result, expected)
+
+    df = pl.DataFrame(
+        {"data": [b"\x00\x01\x02", b"\x10\x20"], "n": [1, 2**64 - 1]},
+        schema={"data": pl.Binary, "n": pl.UInt64},
+    )
+    result = df.select(pl.col("data").bin.slice("n", 2).alias("sliced"))
+    expected = pl.DataFrame({"sliced": [b"\x01\x02", b""]})
+    assert_frame_equal(result, expected)
+
+
 def test_binary_head_basic() -> None:
     """Test basic binary head with positive n."""
     df = pl.DataFrame(
